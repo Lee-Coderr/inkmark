@@ -1,6 +1,7 @@
 export type ThreadStatus = 'open' | 'done' | 'invalid';
 export type CommentRole = 'user' | 'ai';
 export type UnderlineStyle = 'background' | 'underline';
+export type UiLanguage = 'en' | 'zh';
 export type SelectionKind = 'text' | 'table-cell' | 'table-cross-cell' | 'code-block' | 'unknown';
 export type SourceMode = 'source' | 'live-preview' | 'reading';
 
@@ -120,6 +121,7 @@ export interface InkMarkSettings {
   token: string;
   defaultColor: string;
   underlineStyle: UnderlineStyle;
+  language: UiLanguage;
   matchDistance: number;
   adaptThreshold: number;
 }

@@ -1,5 +1,6 @@
 import { ButtonComponent } from 'obsidian';
-import type { CommentRole, ThreadResult } from '../../core/contracts/types';
+import type { CommentRole, ThreadResult, UiLanguage } from '../../core/contracts/types';
+import { colorName, messages } from '../i18n';
 import { INK_COLORS } from './CommentModal';
 
 export interface CardHandlers {
@@ -10,7 +11,13 @@ export interface CardHandlers {
   remove(id: string): void;
 }
 
-export function renderCommentCard(item: ThreadResult, selected: boolean, handlers: CardHandlers): HTMLElement {
+export function renderCommentCard(
+  item: ThreadResult,
+  selected: boolean,
+  handlers: CardHandlers,
+  language: UiLanguage = 'en',
+): HTMLElement {
+  const copy = messages(language);
   const card = document.createElement('div');
   card.className = `inkmark-card inkmark-color-${item.color}${selected ? ' is-selected' : ''}`;
   card.dataset.inkmarkId = item.id;
@@ -20,8 +27,8 @@ export function renderCommentCard(item: ThreadResult, selected: boolean, handler
   const colorDot = colorPicker.createSpan({ cls: `inkmark-color-dot inkmark-color-${item.color}` });
   colorDot.setAttribute('role', 'button');
   colorDot.setAttribute('tabindex', '0');
-  colorDot.setAttribute('aria-label', '选择颜色');
-  colorDot.title = '选择颜色';
+  colorDot.setAttribute('aria-label', copy.chooseColor);
+  colorDot.title = copy.chooseColor;
   let palette: HTMLElement | null = null;
   const onOutsidePalette = (event: MouseEvent) => {
     if (!palette?.isConnected || colorPicker.contains(event.target as Node)) return;
@@ -46,7 +53,7 @@ export function renderCommentCard(item: ThreadResult, selected: boolean, handler
       const dot = palette.createSpan({
         cls: `inkmark-toolbar-dot inkmark-color-${ink.key}${ink.key === item.color ? ' is-active' : ''}`,
       });
-      dot.title = ink.label;
+      dot.title = colorName(language, ink.key);
       dot.setAttribute('role', 'button');
       dot.setAttribute('tabindex', '0');
       const choose = (chooseEvent: Event) => {
@@ -72,7 +79,7 @@ export function renderCommentCard(item: ThreadResult, selected: boolean, handler
   if (item.orphaned) header.createSpan({ cls: 'inkmark-card-invalid', text: '失效' });
   new ButtonComponent(header)
     .setIcon('trash')
-    .setTooltip('删除评论')
+    .setTooltip(copy.delete)
     .setClass('inkmark-delete-button')
     .onClick(() => handlers.remove(item.id));
 
@@ -92,10 +99,10 @@ export function renderCommentCard(item: ThreadResult, selected: boolean, handler
   const reply = card.createDiv({ cls: 'inkmark-card-reply' });
   new ButtonComponent(reply)
     .setIcon(item.status === 'done' ? 'check-circle' : 'check')
-    .setTooltip(item.status === 'done' ? '重新打开' : '标记完成')
+    .setTooltip(item.status === 'done' ? copy.reopen : copy.markDone)
     .setClass('inkmark-done-button')
     .onClick(() => handlers.status(item.id, item.status === 'done' ? 'open' : 'done'));
-  const input = reply.createEl('input', { type: 'text', placeholder: '追评…' });
+  const input = reply.createEl('input', { type: 'text', placeholder: copy.replyPlaceholder });
   const keepFocus = (event: Event) => event.stopPropagation();
   input.addEventListener('pointerdown', keepFocus);
   input.addEventListener('mousedown', keepFocus);
@@ -108,7 +115,7 @@ export function renderCommentCard(item: ThreadResult, selected: boolean, handler
   });
   new ButtonComponent(reply)
     .setIcon('corner-down-left')
-    .setTooltip('追评')
+    .setTooltip(copy.reply)
     .onClick(() => {
       if (input.value.trim()) handlers.append(item.id, input.value.trim(), 'user');
     });

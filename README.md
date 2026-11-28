@@ -1,31 +1,75 @@
+# InkMark
+
+Underline comments for Obsidian. Comments live in the plugin data folder and never rewrite the note. An optional local HTTP API lets an AI read comments and mark them done.
+
+The interface is English by default. Switch to Simplified Chinese in **Settings → InkMark → Language**.
+
+## Install
+
+Copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/inkmark/`, then reload Obsidian and enable InkMark.
+
+Desktop only. The local service listens on `127.0.0.1`.
+
+## Use
+
+1. Select text in Live Preview and release the pointer. A toolbar appears.
+2. Click a color to highlight immediately. Click the comment icon, type, and press Enter to save a comment with that color.
+3. Open the comment panel from the ribbon or the command **Open comment panel**. Filter, reply, change status, or jump back to the note.
+4. Enable the local service in settings. The token is shown there. See [the skill](skill/inkmark-local-service/SKILL.md) for the API workflow.
+
+`line` and `column` in the API are zero-based.
+
+## Develop
+
+```bash
+npm install
+npm run dev      # watch build
+npm run verify   # typecheck, tests, and production build
+```
+
+## Release files
+
+An Obsidian release needs `manifest.json`, `main.js`, and `styles.css`. `versions.json` maps each plugin version to `minAppVersion`.
+
+## License
+
+[MIT](LICENSE)
+
+---
+
 # 墨评 InkMark
 
-Obsidian 划线评论插件。评论数据独立存储、原文零改写；可选开启本机 HTTP 接口供 AI 读取评论与回写状态。
+Obsidian 划线评论插件。评论存在插件自己的数据目录里，不改写笔记原文。可选的本机 HTTP 接口供 AI 读取评论并回写状态。
 
-## 方案文档
+界面默认英文。在 **设置 → InkMark → 语言** 中可切换为简体中文。
 
-完整设计与验收文档集中在工作区专用文档目录：
+## 安装
 
-- [架构总览](../../../../../../WorkBuddy/spaces/2026_11_27_22-26-16/docs/inkmark/ARCHITECTURE.md)
-- [数据模型](../../../../../../WorkBuddy/spaces/2026_11_27_22-26-16/docs/inkmark/DATA_MODEL.md)
-- [接口契约](../../../../../../WorkBuddy/spaces/2026_11_27_22-26-16/docs/inkmark/CONTRACTS.md)
-- [UI 规格](../../../../../../WorkBuddy/spaces/2026_11_27_22-26-16/docs/inkmark/UI_SPEC.md)
-- [项目跟踪与验收清单](../../../../../../WorkBuddy/spaces/2026_11_27_22-26-16/docs/inkmark/TRACKING.md)
+把 `main.js`、`manifest.json`、`styles.css` 复制到 `.obsidian/plugins/inkmark/`，重启 Obsidian 后启用墨评。
 
-若相对链接在你使用的阅读器中不可用，可直接使用绝对路径：
-`/Users/lee/WorkBuddy/spaces/2026_11_27_22-26-16/docs/inkmark/ARCHITECTURE.md`
+仅桌面端。本机服务只监听 `127.0.0.1`。
 
-## 快速使用
+## 使用
 
-1. 复制 `main.js`、`manifest.json`、`styles.css` 到本目录，重启 Obsidian 并启用插件。
-2. 在笔记中选中文字，松手弹出评论弹窗；点左侧颜色立即划线，输入文字后确认保存。
-3. 右侧评论面板支持筛选、追评、状态切换、点击定位。
-4. 设置页开启本地服务后，可用 AI 或脚本读取评论并处理，详见[本机服务使用指南](../../../../../../WorkBuddy/spaces/2026_11_27_22-26-16/docs/inkmark/LOCAL_SERVICE.md)。
+1. 在 Live Preview 中选中文字后松手，出现悬浮框。
+2. 直接点颜色会立刻划线。点评论图标后输入文字，回车保存，并使用当时选中的颜色。
+3. 从功能区或命令「打开评论面板」打开侧栏，可筛选、追评、改状态、跳回原文。
+4. 在设置中开启本机服务。Token 显示在设置页。接口用法见 [Skill](skill/inkmark-local-service/SKILL.md)。
+
+接口里的 `line` 和 `column` 是 0 基。
 
 ## 开发
 
 ```bash
 npm install
 npm run dev      # 监听构建
-npm run verify   # 类型检查 + 单测 + 生产构建
+npm run verify   # 类型检查、测试、生产构建
 ```
+
+## 发布文件
+
+Obsidian 发布需要 `manifest.json`、`main.js` 和 `styles.css`。`versions.json` 记录每个插件版本对应的 `minAppVersion`。
+
+## 许可证
+
+[MIT](LICENSE)

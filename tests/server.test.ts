@@ -23,6 +23,7 @@ async function setup() {
     token: 'test-token',
     defaultColor: 'yellow',
     underlineStyle: 'background',
+    language: 'en',
     matchDistance: 1000,
     adaptThreshold: 0.6,
   };

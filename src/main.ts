@@ -21,6 +21,7 @@ import { SelectionController, type CapturedSelection } from './ui/components/Sel
 import { rememberSection } from './ui/components/DomDecorator';
 import { OverlayHighlightRenderer, type OverlayItem } from './ui/components/OverlayHighlightRenderer';
 import { createUnderlineExtension, inkmarkUpdateEffect, type DecorationItem } from './ui/components/UnderlineExtension';
+import { messages } from './ui/i18n';
 import { CommentPanelView, COMMENT_VIEW_TYPE } from './ui/views/CommentPanelView';
 import { SettingsTab, type SettingsHost } from './ui/views/SettingsTab';
 import { PanelViewModel } from './ui/viewmodels/PanelViewModel';
@@ -48,6 +49,7 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
   private pending: PendingSelection | null = null;
   private createdId: string | null = null;
   private modalOpen = false;
+  private ribbon: HTMLElement | null = null;
   private modifyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   async onload(): Promise<void> {
@@ -84,36 +86,10 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
     this.panel = new PanelViewModel(this.service, navigation);
     this.server = new LocalHttpServer(this.service, () => this.settings, this.logger);
 
-    this.registerView(COMMENT_VIEW_TYPE, (leaf) => new CommentPanelView(leaf, this.panel));
-    this.addRibbonIcon('message-square', '墨评评论', () => void this.activatePanel());
+    this.registerView(COMMENT_VIEW_TYPE, (leaf) => new CommentPanelView(leaf, this.panel, () => this.settings.language));
+    this.ribbon = this.addRibbonIcon('message-square', this.copy().ribbon, () => void this.activatePanel());
     this.addSettingTab(new SettingsTab(this.app, this, this));
-
-    this.addCommand({
-      id: 'add-comment',
-      name: '为选中文字添加评论',
-      callback: () => {
-        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-        if (view) void this.openCommentModal(view);
-      },
-    });
-    this.addCommand({
-      id: 'toggle-panel',
-      name: '打开评论面板',
-      callback: () => void this.activatePanel(),
-    });
-    this.addCommand({
-      id: 'toggle-server',
-      name: '切换本机服务',
-      callback: () => {
-        this.settings.serverEnabled = !this.settings.serverEnabled;
-        void this.saveSettings().then(() => this.restartServer());
-      },
-    });
-    this.addCommand({
-      id: 'copy-api-url',
-      name: '复制本机服务地址',
-      callback: () => void this.copyApiUrl(),
-    });
+    this.registerCommands();
 
     this.registerEditorExtension(
       createUnderlineExtension({
@@ -179,6 +155,41 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
     this.modifyTimers.clear();
   }
 
+  private copy() {
+    return messages(this.settings.language);
+  }
+
+  private registerCommands(): void {
+    const copy = this.copy();
+    for (const id of ['add-comment', 'toggle-panel', 'toggle-server', 'copy-api-url']) this.removeCommand(id);
+    this.addCommand({
+      id: 'add-comment',
+      name: copy.commandAdd,
+      callback: () => {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        if (view) void this.openCommentModal(view);
+      },
+    });
+    this.addCommand({
+      id: 'toggle-panel',
+      name: copy.commandPanel,
+      callback: () => void this.activatePanel(),
+    });
+    this.addCommand({
+      id: 'toggle-server',
+      name: copy.commandServer,
+      callback: () => {
+        this.settings.serverEnabled = !this.settings.serverEnabled;
+        void this.saveSettings().then(() => this.restartServer());
+      },
+    });
+    this.addCommand({
+      id: 'copy-api-url',
+      name: copy.commandCopy,
+      callback: () => void this.copyApiUrl(),
+    });
+  }
+
   async saveSettings(): Promise<void> {
     await this.settingsRepo.save(this.settings);
     document.body.dataset.inkmarkStyle = this.settings.underlineStyle;
@@ -195,10 +206,22 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
     await this.restartServer();
   }
 
+  onLanguageChange(): void {
+    this.registerCommands();
+    if (this.ribbon) {
+      this.ribbon.setAttribute('aria-label', this.copy().ribbon);
+      this.ribbon.setAttribute('title', this.copy().ribbon);
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(COMMENT_VIEW_TYPE)) {
+      const view = leaf.view;
+      if (view instanceof CommentPanelView) view.applyLanguage();
+    }
+  }
+
   async copyApiUrl(): Promise<void> {
     const base = this.settings.basePath.replace(/\/$/, '');
     await navigator.clipboard.writeText(`http://127.0.0.1:${this.settings.port}${base}`);
-    new Notice('已复制本机服务地址');
+    new Notice(this.copy().noticeCopied);
   }
 
   private async startServer(): Promise<void> {
@@ -206,7 +229,7 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
       await this.server.start();
     } catch (error) {
       this.logger.error('failed to start local service', error);
-      new Notice(`墨评服务启动失败：${error instanceof Error ? error.message : String(error)}`);
+      new Notice(this.copy().noticeStartFailed(error instanceof Error ? error.message : String(error)));
     }
   }
 
@@ -319,7 +342,7 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
     const menu = new Menu();
     menu.addItem((item) =>
       item
-        .setTitle('墨评：添加评论')
+        .setTitle(this.copy().menuAdd)
         .setIcon('message-square')
         .onClick(() => void this.openCommentModal(view)),
     );
@@ -367,13 +390,14 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
       );
     }
     if (!captured) {
-      new Notice('请在 Live Preview 中选中文字后添加评论');
+      new Notice(this.copy().noticeSelectFirst);
       return;
     }
     this.pending = { ...captured, file: view.file.path };
     this.createdId = null;
     const toolbar = new SelectionToolbar(this.app, {
       initialColor: this.settings.defaultColor,
+      language: this.settings.language,
       onColor: (color) => {
         if (this.createdId) {
           void this.service.setColor(this.createdId, color).then(() => this.refreshAll());

@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: InkMarkSettings = {
   token: '',
   defaultColor: 'yellow',
   underlineStyle: 'background',
+  language: 'en',
   matchDistance: 1000,
   adaptThreshold: 0.6,
 };

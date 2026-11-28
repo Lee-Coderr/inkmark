@@ -1,8 +1,11 @@
 import { ButtonComponent, type App } from 'obsidian';
+import type { UiLanguage } from '../../core/contracts/types';
+import { messages } from '../i18n';
 import { INK_COLORS } from './CommentModal';
 
 export interface SelectionToolbarOptions {
   initialColor: string;
+  language?: UiLanguage;
   onColor: (color: string) => void | Promise<void>;
   onConfirm: (text: string, color: string) => void | Promise<void>;
   onClose?: () => void;
@@ -23,6 +26,7 @@ export class SelectionToolbar {
     this.close();
     const rect = range.getBoundingClientRect();
     if (!rect.width && !rect.height) return;
+    const copy = messages(this.options.language);
     const root = document.createElement('div');
     root.className = 'inkmark-toolbar';
     root.style.left = `${Math.max(4, Math.min(rect.left, window.innerWidth - 220))}px`;
@@ -39,7 +43,7 @@ export class SelectionToolbar {
       const dot = document.createElement('span');
       dot.className = `inkmark-toolbar-dot inkmark-color-${ink.key}`;
       dot.dataset.color = ink.key;
-      dot.title = ink.label;
+      dot.title = copy.color[ink.key as keyof typeof copy.color] ?? ink.key;
       dot.setAttribute('role', 'button');
       dot.setAttribute('tabindex', '0');
       if (ink.key === this.color) dot.addClass('is-active');
@@ -61,7 +65,7 @@ export class SelectionToolbar {
 
     new ButtonComponent(top)
       .setIcon('message-square')
-      .setTooltip('写评论')
+      .setTooltip(copy.writeComment)
       .setClass('inkmark-toolbar-comment')
       .onClick(() => {
         inputRow.hidden = !inputRow.hidden;
@@ -70,7 +74,7 @@ export class SelectionToolbar {
 
     const inputRow = root.createDiv({ cls: 'inkmark-toolbar-input-row' });
     inputRow.hidden = true;
-    const input = inputRow.createEl('input', { type: 'text', placeholder: '评论…' });
+    const input = inputRow.createEl('input', { type: 'text', placeholder: copy.commentPlaceholder });
     const confirm = () => {
       void this.options.onConfirm(input.value, this.color);
       this.close();
@@ -83,7 +87,7 @@ export class SelectionToolbar {
     });
     new ButtonComponent(inputRow)
       .setIcon('corner-down-left')
-      .setTooltip('保存评论')
+      .setTooltip(copy.saveComment)
       .setCta()
       .onClick(() => confirm());
 
