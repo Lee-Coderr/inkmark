@@ -3,7 +3,7 @@ import type { DataStorePort } from '../../core/contracts/ports';
 import type { InkMarkSettings } from '../../core/contracts/types';
 
 export const DEFAULT_SETTINGS: InkMarkSettings = {
-  serverEnabled: false,
+  serverEnabled: true,
   port: 8765,
   basePath: '/inkmark/v1',
   token: '',
