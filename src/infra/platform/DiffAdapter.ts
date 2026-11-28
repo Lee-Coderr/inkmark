@@ -17,9 +17,9 @@ export class DiffAdapter implements DiffPort {
   diff(oldText: string, newText: string): DiffOp[] {
     const raw = this.engine.diff_main(oldText, newText);
     this.engine.diff_cleanupSemantic(raw);
-    return raw.map(([type, text]) => ({
+    return raw.map(([type, text]): DiffOp => ({
       type: type === 0 ? 'equal' : type === -1 ? 'delete' : 'insert',
       text,
-    })) as DiffOp[];
+    }));
   }
 }

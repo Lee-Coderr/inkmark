@@ -21,6 +21,6 @@ export class ObsidianPlatform implements FileContentPort {
 
   async deleteFile(file: string): Promise<void> {
     const abstract = this.app.vault.getAbstractFileByPath(file);
-    if (abstract instanceof TFile) await this.app.vault.delete(abstract, true);
+    if (abstract instanceof TFile) await this.app.fileManager.trashFile(abstract);
   }
 }

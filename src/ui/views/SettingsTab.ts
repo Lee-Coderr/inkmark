@@ -25,9 +25,9 @@ export class SettingsTab extends PluginSettingTab {
     const { containerEl } = this;
     const copy = messages(this.host.settings.language);
     containerEl.empty();
-    containerEl.createEl('h2', { text: copy.settingsTitle });
     const heading = (name: string) => new Setting(containerEl).setName(name).setHeading();
 
+    heading(copy.settingsTitle);
     heading(copy.sectionGeneral);
     new Setting(containerEl)
       .setName(copy.languageName)

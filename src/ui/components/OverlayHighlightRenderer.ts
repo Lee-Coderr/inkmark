@@ -151,7 +151,7 @@ function isTableItem(item: OverlayItem): boolean {
 
 function spanFromEditor(table: HTMLElement, source: string, editor: EditorView | null): SourceSpan | null {
   if (!editor) return null;
-  const widget = (table.closest('.cm-table-widget') as HTMLElement | null) ?? table;
+  const widget = table.closest('.cm-table-widget') ?? table;
   try {
     const pos = editor.posAtDOM(widget, 0);
     return tableBlockAt(source, pos) ?? tableBlockAt(source, Math.min(source.length, pos + 1));
@@ -203,15 +203,15 @@ function tablesForPoint(tables: HTMLElement[], source: string, point: number, ed
 }
 
 function overlayHost(root: HTMLElement): HTMLElement {
-  return (root.querySelector('.cm-sizer') ?? root.querySelector('.markdown-preview-sizer') ?? root) as HTMLElement;
+  return root.querySelector('.cm-sizer') ?? root.querySelector('.markdown-preview-sizer') ?? root;
 }
 
 function rangeOutsideTable(view: EditorView, from: number, to: number): Range | null {
   try {
     const start = view.domAtPos(from);
     const end = view.domAtPos(to);
-    const startEl = start.node instanceof Element ? start.node : start.node.parentElement;
-    const endEl = end.node instanceof Element ? end.node : end.node.parentElement;
+    const startEl = start.node.instanceOf(Element) ? start.node : start.node.parentElement;
+    const endEl = end.node.instanceOf(Element) ? end.node : end.node.parentElement;
     if (startEl?.closest('table') || endEl?.closest('table')) return null;
     const range = document.createRange();
     range.setStart(start.node, start.offset);
@@ -241,7 +241,7 @@ export class OverlayHighlightRenderer {
     window.addEventListener('resize', this.onWindowResize);
     this.mutationObserver = new MutationObserver((records) => {
       const internal = records.every((record) => {
-        const node = record.target instanceof Element ? record.target : record.target.parentElement;
+        const node = record.target.instanceOf(Element) ? record.target : record.target.parentElement;
         return !!node?.closest('.inkmark-overlay-layer');
       });
       if (internal) return;
@@ -257,17 +257,15 @@ export class OverlayHighlightRenderer {
   private ensureLayer(host: HTMLElement): HTMLElement {
     const existing = this.layers.get(host);
     if (existing?.isConnected) return existing;
-    const layer = document.createElement('div');
-    layer.className = 'inkmark-overlay-layer';
+    const layer = host.createDiv({ cls: 'inkmark-overlay-layer' });
     if (getComputedStyle(host).position === 'static') host.dataset.inkmarkPosition = 'relative';
-    host.appendChild(layer);
     this.layers.set(host, layer);
     return layer;
   }
 
   private scheduleRefresh(): void {
-    if (this.frame) cancelAnimationFrame(this.frame);
-    this.frame = requestAnimationFrame(() => {
+    if (this.frame) window.cancelAnimationFrame(this.frame);
+    this.frame = window.requestAnimationFrame(() => {
       this.frame = 0;
       if (this.roots.length) this.render(this.roots, this.items);
     });
@@ -412,17 +410,17 @@ export class OverlayHighlightRenderer {
     for (const rect of Array.from(rects)) this.addRect(rect, item);
   }
 
-  private addRect(rect: DOMRect | ClientRect, item: OverlayItem): void {
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const element = document.createElement('div');
-    element.className = `inkmark-overlay-rect inkmark-color-${item.color}`;
+  private addRect(rect: DOMRect, item: OverlayItem): void {
+    if (rect.width <= 0 || rect.height <= 0 || !this.activeLayer) return;
+    const element = this.activeLayer.createDiv({
+      cls: `inkmark-overlay-rect inkmark-color-${item.color}`,
+    });
     element.dataset.inkmarkId = item.id;
     const origin = this.origin;
     element.style.left = `${rect.left - (origin?.left ?? 0)}px`;
     element.style.top = `${rect.top - (origin?.top ?? 0)}px`;
     element.style.width = `${rect.width}px`;
     element.style.height = `${rect.height}px`;
-    this.activeLayer?.appendChild(element);
   }
 
   hitTest(x: number, y: number): string | null {

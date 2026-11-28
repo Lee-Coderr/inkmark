@@ -1,8 +1,8 @@
 {
   "id": "inkmark",
   "name": "InkMark",
-  "version": "0.1.0",
-  "minAppVersion": "1.5.0",
+  "version": "0.1.1",
+  "minAppVersion": "1.7.2",
   "description": "Underline comments stored beside your notes, with an optional local API for AI.",
   "author": "Lee-Coderr",
   "authorUrl": "https://github.com/Lee-Coderr",

@@ -27,8 +27,7 @@ export class SelectionToolbar {
     const rect = range.getBoundingClientRect();
     if (!rect.width && !rect.height) return;
     const copy = messages(this.options.language);
-    const root = document.createElement('div');
-    root.className = 'inkmark-toolbar';
+    const root = createDiv({ cls: 'inkmark-toolbar' });
     root.style.left = `${Math.max(4, Math.min(rect.left, window.innerWidth - 220))}px`;
     root.style.top = `${Math.max(4, rect.top - 36)}px`;
 
@@ -40,8 +39,7 @@ export class SelectionToolbar {
       }
     };
     for (const ink of INK_COLORS) {
-      const dot = document.createElement('span');
-      dot.className = `inkmark-toolbar-dot inkmark-color-${ink.key}`;
+      const dot = palette.createSpan({ cls: `inkmark-toolbar-dot inkmark-color-${ink.key}` });
       dot.dataset.color = ink.key;
       dot.title = copy.color[ink.key as keyof typeof copy.color] ?? ink.key;
       dot.setAttribute('role', 'button');
@@ -60,7 +58,6 @@ export class SelectionToolbar {
       dot.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') apply(event);
       });
-      palette.appendChild(dot);
     }
 
     new ButtonComponent(top)
@@ -94,7 +91,7 @@ export class SelectionToolbar {
     document.body.appendChild(root);
     this.element = root;
 
-    setTimeout(() => {
+    window.setTimeout(() => {
       document.addEventListener('mousedown', this.onOutside, true);
       document.addEventListener('keydown', this.onKeyDown, true);
     }, 0);

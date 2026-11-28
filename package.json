@@ -1,6 +1,6 @@
 {
   "name": "inkmark",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Obsidian underline comments stored beside the note, with an optional local API.",
   "main": "main.js",

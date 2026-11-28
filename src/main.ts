@@ -1,6 +1,5 @@
-import path from 'node:path';
 import { EditorView } from '@codemirror/view';
-import { FileSystemAdapter, MarkdownView, Menu, Notice, Plugin, TFile, type WorkspaceLeaf } from 'obsidian';
+import { MarkdownView, Menu, Notice, Plugin, TFile, type WorkspaceLeaf } from 'obsidian';
 
 import { FileRegistry } from './core/annotations/FileRegistry';
 import { ThreadService } from './core/annotations/ThreadService';
@@ -50,15 +49,12 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
   private createdId: string | null = null;
   private modalOpen = false;
   private ribbon: HTMLElement | null = null;
-  private modifyTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private modifyTimers = new Map<string, number>();
 
   async onload(): Promise<void> {
     this.logger = new Logger();
-    const adapter = this.app.vault.adapter;
-    const vaultRoot = adapter instanceof FileSystemAdapter ? adapter.getBasePath() : '';
     const relativeDir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/inkmark`;
-    const pluginDir = vaultRoot ? path.join(vaultRoot, relativeDir) : relativeDir;
-    this.store = new FileDataStore(pluginDir);
+    this.store = new FileDataStore(this.app.vault.adapter, `${relativeDir}/data`);
     await this.store.init();
     this.settingsRepo = new SettingsRepository(this.store);
     this.settings = await this.settingsRepo.load();
@@ -148,10 +144,10 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
     if (this.settings.serverEnabled) await this.startServer();
   }
 
-  async onunload(): Promise<void> {
-    await this.server?.stop();
+  onunload(): void {
+    void this.server?.stop();
     this.overlay.destroy();
-    for (const timer of this.modifyTimers.values()) clearTimeout(timer);
+    for (const timer of this.modifyTimers.values()) window.clearTimeout(timer);
     this.modifyTimers.clear();
   }
 
@@ -244,10 +240,10 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
 
   private scheduleRelocate(file: string): void {
     const existing = this.modifyTimers.get(file);
-    if (existing) clearTimeout(existing);
+    if (existing) window.clearTimeout(existing);
     this.modifyTimers.set(
       file,
-      setTimeout(() => {
+      window.setTimeout(() => {
         void (async () => {
           this.modifyTimers.delete(file);
           const content = await this.platform.read(file);

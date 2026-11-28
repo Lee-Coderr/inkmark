@@ -70,8 +70,7 @@ function collectText(container: HTMLElement): { text: string; positions: CharPos
 }
 
 function createMark(item: DomItem): HTMLElement {
-  const mark = document.createElement('mark');
-  mark.className = `inkmark-mark inkmark-color-${item.color}`;
+  const mark = createEl('mark', { cls: `inkmark-mark inkmark-color-${item.color}` });
   mark.dataset.inkmarkId = item.id;
   mark.dataset.inkmarkColor = item.color;
   return mark;

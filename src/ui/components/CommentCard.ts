@@ -18,8 +18,7 @@ export function renderCommentCard(
   language: UiLanguage = 'en',
 ): HTMLElement {
   const copy = messages(language);
-  const card = document.createElement('div');
-  card.className = `inkmark-card inkmark-color-${item.color}${selected ? ' is-selected' : ''}`;
+  const card = createDiv({ cls: `inkmark-card inkmark-color-${item.color}${selected ? ' is-selected' : ''}` });
   card.dataset.inkmarkId = item.id;
 
   const header = card.createDiv({ cls: 'inkmark-card-header' });
@@ -48,7 +47,7 @@ export function renderCommentCard(
     }
     palette = colorPicker.createDiv({ cls: 'inkmark-color-palette' });
     palette.addEventListener('click', (click) => click.stopPropagation());
-    setTimeout(() => document.addEventListener('mousedown', onOutsidePalette, true), 0);
+    window.setTimeout(() => document.addEventListener('mousedown', onOutsidePalette, true), 0);
     for (const ink of INK_COLORS) {
       const dot = palette.createSpan({
         cls: `inkmark-toolbar-dot inkmark-color-${ink.key}${ink.key === item.color ? ' is-active' : ''}`,

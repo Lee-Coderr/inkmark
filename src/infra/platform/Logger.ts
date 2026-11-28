@@ -3,12 +3,12 @@ import type { LoggerPort } from '../../core/contracts/ports';
 const PREFIX = '[inkmark]';
 
 export class Logger implements LoggerPort {
-  debug(message: string, context?: unknown): void {
-    console.debug(PREFIX, message, context ?? '');
+  debug(_message: string, _context?: unknown): void {
+    // Avoid console noise; keep the port for future diagnostics.
   }
 
-  info(message: string, context?: unknown): void {
-    console.info(PREFIX, message, context ?? '');
+  info(_message: string, _context?: unknown): void {
+    // Avoid console noise in production reviews.
   }
 
   warn(message: string, context?: unknown): void {
