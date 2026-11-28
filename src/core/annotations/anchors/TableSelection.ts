@@ -63,6 +63,58 @@ export function normalizeFragment(text: string): string {
   return normalizeWithMap(text).text;
 }
 
+export function compactText(text: string): string {
+  return normalizeFragment(text).replace(/\s+/g, '');
+}
+
+export function sameCellText(left: string, right: string): boolean {
+  const a = compactText(left);
+  const b = compactText(right);
+  return a.length > 0 && a === b;
+}
+
+export interface SourceSpan {
+  from: number;
+  to: number;
+}
+
+/** 源码绝对偏移所在的整张表格。偏移不在表格行内时返回 null。 */
+export function tableBlockAt(source: string, offset: number): SourceSpan | null {
+  if (offset < 0 || offset > source.length || source.length === 0) return null;
+  const lines = source.split('\n');
+  let index = lines.length - 1;
+  let cursor = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const lineEnd = cursor + lines[i].length;
+    if (offset <= lineEnd) {
+      index = i;
+      break;
+    }
+    cursor = lineEnd + 1;
+  }
+  if (!lines[index]?.trimStart().startsWith('|')) return null;
+  let start = index;
+  let end = index;
+  while (start > 0 && lines[start - 1].trimStart().startsWith('|')) start -= 1;
+  while (end + 1 < lines.length && lines[end + 1].trimStart().startsWith('|')) end += 1;
+  let from = 0;
+  for (let i = 0; i < start; i += 1) from += lines[i].length + 1;
+  if (end === lines.length - 1) return { from, to: source.length };
+  let to = from;
+  for (let i = start; i <= end; i += 1) to += lines[i].length + 1;
+  return { from, to };
+}
+
+export function cellsOverlapping(source: string, from: number, to: number): TableCell[] {
+  const block = tableBlockAt(source, from);
+  if (!block) return [];
+  return parseTableCells(source, block.from, block.to).filter((cell) => cell.from < to && cell.to > from);
+}
+
+export function sourceTableCompact(source: string, span: SourceSpan): string {
+  return compactText(parseTableCells(source, span.from, span.to).map((cell) => cell.text).join(''));
+}
+
 export function parseTableCells(source: string, lineStart: number, lineEnd: number): TableCell[] {
   const cells: TableCell[] = [];
   let offset = lineStart;

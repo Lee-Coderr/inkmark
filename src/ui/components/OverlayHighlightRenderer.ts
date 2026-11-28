@@ -1,9 +1,26 @@
-import type { CellAnchor, TableAnchor } from '../../core/contracts/types';
-import { normalizeWithMap } from '../../core/annotations/anchors/TableSelection';
-import { getSection, lineToOffset, tableFingerprint } from './DomDecorator';
+import { EditorView } from '@codemirror/view';
+import type { CellAnchor, SelectionKind, TableAnchor } from '../../core/contracts/types';
+import {
+  cellsOverlapping,
+  compactText,
+  normalizeWithMap,
+  sameCellText,
+  sourceTableCompact,
+  tableBlockAt,
+  type SourceSpan,
+  type TableCell,
+} from '../../core/annotations/anchors/TableSelection';
+import { getSection, lineToOffset } from './DomDecorator';
+
+export interface OverlayRoot {
+  element: HTMLElement;
+  path: string;
+}
 
 export interface OverlayItem {
   id: string;
+  path?: string;
+  kind?: SelectionKind;
   color: string;
   quote: string;
   sourceOffset?: number;
@@ -23,6 +40,7 @@ interface TextCache {
   text: string;
   positions: CharPosition[];
   normalized: { text: string; map: number[] };
+  skipTables: boolean;
 }
 
 let textCache = new WeakMap<HTMLElement, TextCache>();
@@ -31,9 +49,9 @@ function textCacheReset(): void {
   textCache = new WeakMap<HTMLElement, TextCache>();
 }
 
-function collectText(container: HTMLElement): TextCache {
+function collectText(container: HTMLElement, skipTables = false): TextCache {
   const cached = textCache.get(container);
-  if (cached) return cached;
+  if (cached && cached.skipTables === skipTables) return cached;
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   const positions: CharPosition[] = [];
   let text = '';
@@ -41,13 +59,14 @@ function collectText(container: HTMLElement): TextCache {
     const node = walker.currentNode as Text;
     const parent = node.parentElement;
     if (!parent || parent.closest('mark.inkmark-mark')) continue;
+    if (skipTables && parent.closest('table')) continue;
     const value = node.textContent ?? '';
     for (let i = 0; i < value.length; i += 1) {
       text += value[i];
       positions.push({ node, offset: i });
     }
   }
-  const result: TextCache = { text, positions, normalized: normalizeWithMap(text) };
+  const result: TextCache = { text, positions, normalized: normalizeWithMap(text), skipTables };
   textCache.set(container, result);
   return result;
 }
@@ -63,9 +82,10 @@ function rangeForOffsets(
   sourceText: string | undefined,
   from: number | undefined,
   to: number | undefined,
+  skipTables = false,
 ): Range | null {
   if (!sourceText || from === undefined || to === undefined) return null;
-  const { positions, normalized } = collectText(container);
+  const { positions, normalized } = collectText(container, skipTables);
   if (!positions.length) return null;
   const sourceNormalized = normalizeWithMap(sourceText);
   const startIndex = nearestMapIndex(sourceNormalized.map, from);
@@ -100,12 +120,7 @@ function occurrenceBefore(source: string | undefined, target: string | undefined
   return count;
 }
 
-function rangeForText(
-  container: HTMLElement,
-  fragment: string,
-  anchor?: CellAnchor,
-  occurrence = 0,
-): Range | null {
+function rangeForText(container: HTMLElement, fragment: string, occurrence = 0): Range | null {
   const needle = normalizeWithMap(fragment);
   if (!needle.text) return null;
   const { text, positions, normalized } = collectText(container);
@@ -127,33 +142,73 @@ function rangeForText(
   return range;
 }
 
-function findTableForItem(
-  roots: HTMLElement[],
-  item: OverlayItem,
-  fallback: HTMLElement | undefined,
-): HTMLElement | undefined {
-  if (!item.table) return fallback;
-  const tables = roots.flatMap((root) => Array.from(root.querySelectorAll('table')) as HTMLElement[]);
-  if (tables.length === 0) return undefined;
-  let best: HTMLElement | undefined;
-  let bestScore = -1;
-  for (const table of tables) {
-    const section = getSection(table);
-    const offset = section && item.sourceText ? lineToOffset(item.sourceText, section.lineStart) : -1;
-    const distance = offset >= 0 ? Math.abs(offset - item.table.from) : Number.MAX_SAFE_INTEGER;
-    const sameFingerprint = tableFingerprint(table) === item.table.fingerprint;
-    const score = (sameFingerprint ? 1000 : 0) - Math.min(distance, 1000);
-    if (score > bestScore) {
-      bestScore = score;
-      best = table;
-    }
+function isTableItem(item: OverlayItem): boolean {
+  if (item.kind?.startsWith('table') || item.table || (item.cells && item.cells.length > 0)) return true;
+  if (item.sourceText && item.sourceOffset !== undefined) return tableBlockAt(item.sourceText, item.sourceOffset) !== null;
+  return false;
+}
+
+function spanFromEditor(table: HTMLElement, source: string): SourceSpan | null {
+  const view = EditorView.findFromDOM(table);
+  if (!view) return null;
+  try {
+    const pos = view.posAtDOM(table, 0);
+    return tableBlockAt(source, pos) ?? tableBlockAt(source, Math.min(source.length, pos + 1));
+  } catch {
+    return null;
   }
-  return best ?? fallback;
+}
+
+function spanFromSection(table: HTMLElement, source: string): SourceSpan | null {
+  const section = getSection(table);
+  if (!section) return null;
+  return tableBlockAt(source, lineToOffset(source, section.lineStart));
+}
+
+function knownSpan(table: HTMLElement, source: string): SourceSpan | null {
+  return spanFromEditor(table, source) ?? spanFromSection(table, source);
+}
+
+/** 只用源码绝对区间认表。区间明确对不上的表直接排除，不再退回文档里的第一张表。 */
+function tablesForPoint(tables: HTMLElement[], source: string, point: number): HTMLElement[] {
+  const located = tables.map((table) => ({ table, span: knownSpan(table, source) }));
+  const inside = located.filter((item) => item.span && point >= item.span.from && point < item.span.to);
+  const block = tableBlockAt(source, point);
+  const expected = block ? sourceTableCompact(source, block) : '';
+  const textMatches = (table: HTMLElement): boolean => expected.length > 0 && compactText(table.textContent ?? '') === expected;
+  if (inside.length === 1) return [inside[0].table];
+  if (inside.length > 1) {
+    const matched = inside.filter((item) => textMatches(item.table));
+    return matched.map((item) => item.table);
+  }
+  if (!expected) return [];
+  return located
+    .filter((item) => {
+      if (item.span && (point < item.span.from || point >= item.span.to)) return false;
+      return textMatches(item.table);
+    })
+    .map((item) => item.table);
+}
+
+function rangeOutsideTable(view: EditorView, from: number, to: number): Range | null {
+  try {
+    const start = view.domAtPos(from);
+    const end = view.domAtPos(to);
+    const startEl = start.node instanceof Element ? start.node : start.node.parentElement;
+    const endEl = end.node instanceof Element ? end.node : end.node.parentElement;
+    if (startEl?.closest('table') || endEl?.closest('table')) return null;
+    const range = document.createRange();
+    range.setStart(start.node, start.offset);
+    range.setEnd(end.node, end.offset);
+    return range.collapsed ? null : range;
+  } catch {
+    return null;
+  }
 }
 
 export class OverlayHighlightRenderer {
   private layer: HTMLElement | null = null;
-  private roots: HTMLElement[] = [];
+  private roots: OverlayRoot[] = [];
   private items: OverlayItem[] = [];
   private frame = 0;
   private mutationObserver: MutationObserver;
@@ -195,7 +250,7 @@ export class OverlayHighlightRenderer {
     });
   }
 
-  render(roots: HTMLElement[], items: OverlayItem[]): void {
+  render(roots: OverlayRoot[], items: OverlayItem[]): void {
     this.roots = roots.slice();
     this.items = items.slice();
     this.rendering = true;
@@ -203,59 +258,31 @@ export class OverlayHighlightRenderer {
     textCacheReset();
     const layer = this.ensureLayer();
     layer.empty();
-    const fallbackTable = roots.map((root) => root.querySelector('table')).find((candidate) => !!candidate) as HTMLElement | undefined;
 
-    for (const item of items) {
-      if (item.fragments?.length) {
-        const table = findTableForItem(roots, item, fallbackTable);
-        const rows = table ? Array.from(table.querySelectorAll('tr')) : [];
-        for (let index = 0; index < item.fragments.length; index += 1) {
-          const fragment = item.fragments[index];
-          const anchor = item.cells?.[index];
-          if (!fragment?.trim()) continue;
-          const cell = anchor && rows[anchor.row] ? (rows[anchor.row].children[anchor.col] as HTMLElement | undefined) : undefined;
-          if (cell) {
-            const isWholeCell = !!anchor && (anchor.offset ?? 0) === 0 && fragment.trim() === (anchor.text ?? '').trim();
-            if (isWholeCell) {
-              this.addRect(cell.getBoundingClientRect(), item);
-            } else {
-              const occurrence = anchor
-                ? occurrenceBefore(anchor.text, fragment, anchor.offset)
-                : occurrenceBefore(item.sourceText, fragment, item.sourceOffset);
-              const range = rangeForText(cell, fragment, anchor, occurrence);
-              if (range) this.addRects(range.getClientRects(), item);
-            }
-          } else {
-            const occurrence = occurrenceBefore(item.sourceText, item.quote, item.sourceOffset);
-            for (const root of roots) {
-              const range = rangeForText(root, fragment, undefined, occurrence);
-              if (range) this.addRects(range.getClientRects(), item);
-            }
-          }
-        }
-      } else {
-        for (const root of roots) {
-          const range = rangeForOffsets(root, item.sourceText, item.sourceOffset, item.sourceEnd);
-          if (range) this.addRects(range.getClientRects(), item);
-        }
+    for (const root of this.roots) {
+      const tables = Array.from(root.element.querySelectorAll('table')) as HTMLElement[];
+      for (const item of this.items) {
+        if (item.path && item.path !== root.path) continue;
+        if (isTableItem(item)) this.paintTable(tables, item);
+        else this.paintText(root.element, item);
       }
     }
 
-    for (const root of roots) {
-      if (!this.observedRoots.has(root)) {
-        this.mutationObserver.observe(root, {
+    for (const root of this.roots) {
+      if (!this.observedRoots.has(root.element)) {
+        this.mutationObserver.observe(root.element, {
           subtree: true,
           childList: true,
           characterData: true,
           attributes: true,
           attributeFilter: ['style', 'class'],
         });
-        this.observedRoots.add(root);
+        this.observedRoots.add(root.element);
       }
     }
     const tables = new Set<HTMLElement>();
-    for (const root of roots) {
-      const candidates = Array.from(root.querySelectorAll('table')) as HTMLElement[];
+    for (const root of this.roots) {
+      const candidates = Array.from(root.element.querySelectorAll('table')) as HTMLElement[];
       for (const candidate of candidates) tables.add(candidate);
     }
     for (const observed of this.observedTables) {
@@ -275,6 +302,75 @@ export class OverlayHighlightRenderer {
       this.pendingRefresh = false;
       this.scheduleRefresh();
     }
+  }
+
+  private paintTable(tables: HTMLElement[], item: OverlayItem): void {
+    const source = item.sourceText;
+    const from = item.sourceOffset;
+    const to = item.sourceEnd;
+    if (!source || from === undefined || to === undefined) return;
+    const targets = tablesForPoint(tables, source, from);
+    if (targets.length === 0) return;
+    const derived = cellsOverlapping(source, from, to);
+    const anchors =
+      item.cells && item.cells.length > 1
+        ? item.cells
+        : derived.map((cell) => ({
+            row: cell.row,
+            col: cell.col,
+            offset: Math.max(0, from - cell.from),
+            text: cell.text,
+          }));
+    for (const table of targets) {
+      const rows = Array.from(table.querySelectorAll('tr'));
+      anchors.forEach((anchor, index) => {
+        const cell = rows[anchor.row]?.children[anchor.col] as HTMLElement | undefined;
+        if (!cell) return;
+        const sourceCell = derived.find((candidate) => candidate.row === anchor.row && candidate.col === anchor.col);
+        this.paintCell(cell, item, anchor, sourceCell, source, from, to, index);
+      });
+    }
+  }
+
+  private paintCell(
+    cell: HTMLElement,
+    item: OverlayItem,
+    anchor: CellAnchor,
+    sourceCell: TableCell | undefined,
+    source: string,
+    from: number,
+    to: number,
+    index: number,
+  ): void {
+    const expected = sourceCell?.text || anchor.text;
+    const whole = !!sourceCell && from <= sourceCell.from && to >= sourceCell.to;
+    if (whole) {
+      if (!sameCellText(cell.textContent ?? '', expected)) return;
+      this.addRect(cell.getBoundingClientRect(), item);
+      return;
+    }
+    const needle =
+      (sourceCell ? source.slice(Math.max(from, sourceCell.from), Math.min(to, sourceCell.to)) : '') ||
+      item.fragments?.[index] ||
+      item.quote;
+    if (!needle.trim()) return;
+    const occurrence = occurrenceBefore(expected, needle, anchor.offset ?? 0);
+    const range = rangeForText(cell, needle, occurrence);
+    if (range) this.addRects(range.getClientRects(), item);
+  }
+
+  private paintText(root: HTMLElement, item: OverlayItem): void {
+    if (item.sourceOffset === undefined || item.sourceEnd === undefined) return;
+    const view = EditorView.findFromDOM(root);
+    if (view) {
+      const positioned = rangeOutsideTable(view, item.sourceOffset, item.sourceEnd);
+      if (positioned) {
+        this.addRects(positioned.getClientRects(), item);
+        return;
+      }
+    }
+    const range = rangeForOffsets(root, item.sourceText, item.sourceOffset, item.sourceEnd, true);
+    if (range) this.addRects(range.getClientRects(), item);
   }
 
   private addRects(rects: DOMRectList | DOMRect[], item: OverlayItem): void {

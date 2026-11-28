@@ -33,8 +33,8 @@ export function tableFingerprint(table: HTMLElement): string {
 }
 
 export function rememberSection(element: HTMLElement, info: SectionInfo): void {
-  const table = element.querySelector('table');
-  if (table) sections.set(table, info);
+  const tables = Array.from(element.querySelectorAll('table'));
+  if (tables.length === 1) sections.set(tables[0], info);
 }
 
 export function getSection(table: HTMLElement): SectionInfo | undefined {

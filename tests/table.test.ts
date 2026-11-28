@@ -3,11 +3,13 @@ import test from 'node:test';
 
 import {
   classifySourceSelection,
+  cellsOverlapping,
   mapCellFragments,
   normalizeFragment,
   parseTableCells,
   normalizeWithMap,
   inferCellAnchors,
+  tableBlockAt,
 } from '../src/core/annotations/anchors/TableSelection';
 
 const SOURCE = '# 标题\n\n| 名称 | 说明 |\n| --- | --- |\n| 甲 | **这是说明** |\n';
@@ -71,6 +73,31 @@ test('旧数据可按源偏移推断单元格坐标', () => {
   assert.equal(anchors[0].row, 1);
   assert.equal(anchors[0].col, 1);
   assert.equal(anchors[0].text, '**这是说明**');
+});
+
+test('绝对偏移只命中所在表格，不会落到另一张表或正文', () => {
+  const doc = ['| 甲 | 乙 |', '| --- | --- |', '| 1 | 2 |', '', '正文里的基', '', '| 丙 | 丁 |', '| --- | --- |', '| 3 | 4 |', ''].join('\n');
+  const first = tableBlockAt(doc, doc.indexOf('甲'));
+  const second = tableBlockAt(doc, doc.indexOf('丙'));
+  const prose = doc.indexOf('基');
+  assert.ok(first && second);
+  assert.ok(first.to <= prose);
+  assert.ok(second.from > prose);
+  assert.equal(tableBlockAt(doc, prose), null);
+  assert.deepEqual(cellsOverlapping(doc, prose, prose + 1), []);
+
+  const cell = cellsOverlapping(doc, doc.indexOf('丙'), doc.indexOf('丙') + 1);
+  assert.equal(cell.length, 1);
+  assert.equal(cell[0].text, '丙');
+  assert.equal(cell[0].row, 0);
+  assert.equal(cell[0].col, 0);
+  assert.ok(cell[0].from >= second.from && cell[0].to <= second.to);
+
+  const topLeft = cellsOverlapping(doc, doc.indexOf('甲'), doc.indexOf('甲') + 1);
+  assert.equal(topLeft[0].row, 0);
+  assert.equal(topLeft[0].col, 0);
+  assert.ok(topLeft[0].to <= first.to);
+  assert.ok(topLeft[0].from < second.from);
 });
 
 test('归一化索引映射可把片段位置还原到原始文本', () => {

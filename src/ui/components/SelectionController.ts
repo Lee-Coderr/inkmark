@@ -3,7 +3,9 @@ import type { SelectionMeta } from '../../core/contracts/types';
 import {
   classifySourceSelection,
   mapCellFragments,
+  normalizeFragment,
   parseTableCells,
+  tableBlockAt,
   toSelectionMeta,
 } from '../../core/annotations/anchors/TableSelection';
 import { isInCodeBlock } from '../../core/annotations/anchors/TextLocator';
@@ -70,7 +72,31 @@ export class SelectionController {
     const line = editor.getLine(fromPosition.line);
     const info = classifySourceSelection(quote, line);
     const kind = isInCodeBlock(content, from) ? 'code-block' : info.kind;
-    return { from, to, quote, selection: toSelectionMeta(kind, sourceMode, info.fragments) };
+    let selection = toSelectionMeta(kind, sourceMode, info.fragments);
+    if (kind === 'table-cell' || kind === 'table-cross-cell') {
+      const block = tableBlockAt(content, from);
+      if (block) {
+        const parsed = parseTableCells(content, block.from, block.to);
+        const overlapping = parsed.filter((cell) => cell.from < to && cell.to > from);
+        selection = toSelectionMeta(
+          kind,
+          sourceMode,
+          info.fragments,
+          overlapping.map((cell) => ({
+            row: cell.row,
+            col: cell.col,
+            offset: Math.max(0, Math.min(cell.text.length, from - cell.from)),
+            text: cell.text,
+          })),
+          {
+            from: block.from,
+            to: block.to,
+            fingerprint: normalizeFragment(parsed.map((cell) => cell.text).join(' ')),
+          },
+        );
+      }
+    }
+    return { from, to, quote, selection };
   }
 
   captureDom(

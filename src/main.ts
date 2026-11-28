@@ -259,6 +259,8 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
       this.decorations.set(item.path, list);
       this.overlayItems.push({
         id: item.id,
+        path: item.path,
+        kind: item.selection?.kind,
         color: item.color,
         quote: item.quote,
         sourceOffset: item.from,
@@ -270,12 +272,12 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
       });
     }
 
-    const roots: HTMLElement[] = [];
+    const roots: { element: HTMLElement; path: string }[] = [];
     for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
       const view = leaf.view as MarkdownView;
       const editor = view.editor as unknown as { cm?: EditorView };
       editor.cm?.dispatch({ effects: inkmarkUpdateEffect.of(Date.now()) });
-      roots.push(view.containerEl);
+      if (view.file) roots.push({ element: view.containerEl, path: view.file.path });
     }
     this.overlay.render(roots, this.overlayItems);
   }
