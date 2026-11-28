@@ -210,11 +210,11 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
     }
   }
 
-  private async activatePanel(): Promise<void> {
+  private async activatePanel(focus = true): Promise<void> {
     const leaves = this.app.workspace.getLeavesOfType(COMMENT_VIEW_TYPE);
-    const leaf = leaves[0] ?? this.app.workspace.getRightLeaf(false);
+    const leaf = leaves[0] ?? this.app.workspace.getRightLeaf(false) ?? this.app.workspace.getRightLeaf(true);
     if (!leaf) return;
-    await leaf.setViewState({ type: COMMENT_VIEW_TYPE, active: true });
+    await leaf.setViewState({ type: COMMENT_VIEW_TYPE, active: focus });
     void this.app.workspace.revealLeaf(leaf);
     await this.panel.refresh();
   }
@@ -300,14 +300,14 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
   }
 
   private async handleClick(event: MouseEvent): Promise<void> {
-    const element = (event.target as HTMLElement | null)?.closest('[data-inkmark-id]') as HTMLElement | null;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('.inkmark-panel, .inkmark-toolbar')) return;
+    const element = target?.closest('[data-inkmark-id]') as HTMLElement | null;
     const id = element?.dataset.inkmarkId ?? this.overlay.hitTest(event.clientX, event.clientY);
     if (!id) return;
     this.panel.selectInPanel(id);
-    const target = event.target as HTMLElement | null;
-    const insideEditor = !!target?.closest('.cm-editor, table, td, th');
-    if (!insideEditor) await this.activatePanel();
-    const card = document.querySelector(`.inkmark-card[data-inkmark-id="${id}"]`);
+    await this.activatePanel(false);
+    const card = document.querySelector(`.inkmark-card[data-inkmark-id="${CSS.escape(id)}"]`);
     card?.scrollIntoView({ block: 'nearest' });
   }
 

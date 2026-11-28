@@ -16,20 +16,53 @@ export function renderCommentCard(item: ThreadResult, selected: boolean, handler
   card.dataset.inkmarkId = item.id;
 
   const header = card.createDiv({ cls: 'inkmark-card-header' });
-  const colorDot = header.createSpan({ cls: `inkmark-color-dot inkmark-color-${item.color}` });
+  const colorPicker = header.createSpan({ cls: 'inkmark-color-picker' });
+  const colorDot = colorPicker.createSpan({ cls: `inkmark-color-dot inkmark-color-${item.color}` });
   colorDot.setAttribute('role', 'button');
   colorDot.setAttribute('tabindex', '0');
-  colorDot.setAttribute('aria-label', `切换颜色：${item.color}`);
-  colorDot.title = '切换颜色';
-  const cycleColor = (event: Event) => {
-    event.stopPropagation();
-    const index = INK_COLORS.findIndex((ink) => ink.key === item.color);
-    const next = INK_COLORS[(index + 1) % INK_COLORS.length];
-    handlers.color(item.id, next.key);
+  colorDot.setAttribute('aria-label', '选择颜色');
+  colorDot.title = '选择颜色';
+  let palette: HTMLElement | null = null;
+  const onOutsidePalette = (event: MouseEvent) => {
+    if (!palette?.isConnected || colorPicker.contains(event.target as Node)) return;
+    closePalette();
   };
-  colorDot.addEventListener('click', cycleColor);
+  const closePalette = () => {
+    document.removeEventListener('mousedown', onOutsidePalette, true);
+    palette?.remove();
+    palette = null;
+  };
+  const openPalette = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (palette) {
+      closePalette();
+      return;
+    }
+    palette = colorPicker.createDiv({ cls: 'inkmark-color-palette' });
+    palette.addEventListener('click', (click) => click.stopPropagation());
+    setTimeout(() => document.addEventListener('mousedown', onOutsidePalette, true), 0);
+    for (const ink of INK_COLORS) {
+      const dot = palette.createSpan({
+        cls: `inkmark-toolbar-dot inkmark-color-${ink.key}${ink.key === item.color ? ' is-active' : ''}`,
+      });
+      dot.title = ink.label;
+      dot.setAttribute('role', 'button');
+      dot.setAttribute('tabindex', '0');
+      const choose = (chooseEvent: Event) => {
+        chooseEvent.preventDefault();
+        chooseEvent.stopPropagation();
+        handlers.color(item.id, ink.key);
+      };
+      dot.addEventListener('click', choose);
+      dot.addEventListener('keydown', (keyEvent) => {
+        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') choose(keyEvent);
+      });
+    }
+  };
+  colorDot.addEventListener('click', openPalette);
   colorDot.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') cycleColor(event);
+    if (event.key === 'Enter' || event.key === ' ') openPalette(event);
   });
 
   header.createSpan({
@@ -46,11 +79,14 @@ export function renderCommentCard(item: ThreadResult, selected: boolean, handler
   const quote = card.createDiv({ cls: 'inkmark-card-quote' });
   quote.textContent = item.quote;
 
-  const entries = card.createDiv({ cls: 'inkmark-card-entries' });
-  for (const entry of item.entries) {
-    const row = entries.createDiv({ cls: 'inkmark-entry' });
-    row.createSpan({ cls: `inkmark-role inkmark-role-${entry.role}`, text: entry.role === 'ai' ? 'AI' : '我' });
-    row.createSpan({ cls: 'inkmark-entry-text', text: entry.text || '（空评论 · 仅划线）' });
+  const visibleEntries = item.entries.filter((entry) => entry.text.trim());
+  if (visibleEntries.length > 0) {
+    const entries = card.createDiv({ cls: 'inkmark-card-entries' });
+    for (const entry of visibleEntries) {
+      const row = entries.createDiv({ cls: 'inkmark-entry' });
+      row.createSpan({ cls: `inkmark-role inkmark-role-${entry.role}`, text: entry.role === 'ai' ? 'AI' : '我' });
+      row.createSpan({ cls: 'inkmark-entry-text', text: entry.text });
+    }
   }
 
   const reply = card.createDiv({ cls: 'inkmark-card-reply' });
@@ -60,6 +96,16 @@ export function renderCommentCard(item: ThreadResult, selected: boolean, handler
     .setClass('inkmark-done-button')
     .onClick(() => handlers.status(item.id, item.status === 'done' ? 'open' : 'done'));
   const input = reply.createEl('input', { type: 'text', placeholder: '追评…' });
+  const keepFocus = (event: Event) => event.stopPropagation();
+  input.addEventListener('pointerdown', keepFocus);
+  input.addEventListener('mousedown', keepFocus);
+  input.addEventListener('click', keepFocus);
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (input.value.trim()) handlers.append(item.id, input.value.trim(), 'user');
+  });
   new ButtonComponent(reply)
     .setIcon('corner-down-left')
     .setTooltip('追评')

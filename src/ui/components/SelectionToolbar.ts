@@ -30,16 +30,25 @@ export class SelectionToolbar {
 
     const top = root.createDiv({ cls: 'inkmark-toolbar-top' });
     const palette = top.createDiv({ cls: 'inkmark-toolbar-colors' });
+    const syncActive = () => {
+      for (const dot of Array.from(palette.children) as HTMLElement[]) {
+        dot.classList.toggle('is-active', dot.dataset.color === this.color);
+      }
+    };
     for (const ink of INK_COLORS) {
       const dot = document.createElement('span');
       dot.className = `inkmark-toolbar-dot inkmark-color-${ink.key}`;
-      dot.title = `立即高亮：${ink.label}`;
+      dot.dataset.color = ink.key;
+      dot.title = ink.label;
       dot.setAttribute('role', 'button');
       dot.setAttribute('tabindex', '0');
       if (ink.key === this.color) dot.addClass('is-active');
       const apply = (event: Event) => {
+        event.preventDefault();
         event.stopPropagation();
         this.color = ink.key;
+        syncActive();
+        if (!inputRow.hidden) return;
         void this.options.onColor(ink.key);
         this.close();
       };
@@ -62,14 +71,21 @@ export class SelectionToolbar {
     const inputRow = root.createDiv({ cls: 'inkmark-toolbar-input-row' });
     inputRow.hidden = true;
     const input = inputRow.createEl('input', { type: 'text', placeholder: '评论…' });
+    const confirm = () => {
+      void this.options.onConfirm(input.value, this.color);
+      this.close();
+    };
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      event.stopPropagation();
+      confirm();
+    });
     new ButtonComponent(inputRow)
       .setIcon('corner-down-left')
       .setTooltip('保存评论')
       .setCta()
-      .onClick(() => {
-        void this.options.onConfirm(input.value, this.color);
-        this.close();
-      });
+      .onClick(() => confirm());
 
     document.body.appendChild(root);
     this.element = root;

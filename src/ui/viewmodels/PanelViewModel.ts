@@ -42,7 +42,9 @@ export class PanelViewModel {
       status: this.state.query.status ?? ['open', 'done', 'invalid'],
       includeEmpty: this.state.query.includeEmpty ?? true,
     };
-    const items = await this.service.list(query);
+    const blocked =
+      query.status?.length === 0 || query.role?.length === 0 || (query.colors !== undefined && query.colors.length === 0);
+    const items = blocked ? [] : await this.service.list(query);
     this.state = { ...this.state, items };
     this.emit();
   }

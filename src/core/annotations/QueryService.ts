@@ -17,6 +17,7 @@ export function queryThreads(
   const filtered = threads.filter((thread) => {
     if (query.status && query.status.length > 0 && !query.status.includes(thread.status)) return false;
     if (query.color && thread.color !== query.color) return false;
+    if (query.colors && !query.colors.includes(thread.color)) return false;
     if (query.role && query.role.length > 0) {
       const roles = thread.entries.map((entry) => entry.role);
       if (!query.role.some((role) => roles.includes(role))) return false;

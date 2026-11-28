@@ -69,6 +69,7 @@ export interface ThreadQuery {
   file?: string;
   q?: string;
   color?: string;
+  colors?: string[];
   limit?: number;
 }
 

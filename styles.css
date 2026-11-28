@@ -132,21 +132,63 @@ body[data-inkmark-style='underline'] .inkmark-overlay-rect {
 
 .inkmark-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--size-2-2);
   margin-bottom: var(--size-4-2);
 }
 
 .inkmark-filters input[type='search'] {
-  flex: 1 1 100%;
+  width: 100%;
 }
 
-.inkmark-filter {
-  flex: 1 1 30%;
+.inkmark-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 
-.inkmark-filter-button {
+.inkmark-filter-label {
   flex: 0 0 auto;
+  margin-right: 2px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.inkmark-panel button.inkmark-chip {
+  height: auto;
+  margin: 0;
+  padding: 1px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-tight);
+  cursor: pointer;
+}
+
+.inkmark-panel button.inkmark-chip.is-on {
+  border-color: var(--interactive-accent);
+  background: color-mix(in oklch, var(--interactive-accent) 18%, transparent);
+  color: var(--text-normal);
+}
+
+.inkmark-panel button.inkmark-chip-swatch {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--inkmark-color, var(--color-yellow));
+  opacity: 0.35;
+}
+
+.inkmark-panel button.inkmark-chip-swatch.is-on {
+  opacity: 1;
+  outline: 2px solid var(--text-normal);
+  outline-offset: 1px;
+  background: var(--inkmark-color, var(--color-yellow));
 }
 
 .inkmark-card-list {
@@ -174,6 +216,26 @@ body[data-inkmark-style='underline'] .inkmark-overlay-rect {
   gap: var(--size-2-2);
 }
 
+.inkmark-color-picker {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.inkmark-color-palette {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  box-shadow: 0 2px 8px var(--background-modifier-border);
+}
+
 .inkmark-color-dot {
   width: 10px;
   height: 10px;
@@ -195,9 +257,10 @@ body[data-inkmark-style='underline'] .inkmark-overlay-rect {
   white-space: nowrap;
 }
 
-.inkmark-delete-button {
-  background: transparent;
-  border: none;
+.inkmark-card .inkmark-delete-button.clickable-icon,
+.inkmark-card .inkmark-delete-button.clickable-icon:hover,
+.inkmark-card .inkmark-delete-button.clickable-icon:active {
+  background-color: transparent;
   box-shadow: none;
 }
 
