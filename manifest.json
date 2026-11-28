@@ -5,6 +5,6 @@
   "minAppVersion": "1.5.0",
   "description": "Underline comments stored beside your notes, with an optional local API for AI.",
   "author": "WorkBuddy",
-  "authorUrl": "",
+  "authorUrl": "https://github.com/Lee-Coderr",
   "isDesktopOnly": true
 }
