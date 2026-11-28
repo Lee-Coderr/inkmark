@@ -38,11 +38,16 @@ body[data-inkmark-style='underline'] mark.inkmark-mark {
   border-radius: 0;
 }
 
+[data-inkmark-position='relative'] {
+  position: relative;
+}
+
 .inkmark-overlay-layer {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 900;
+  z-index: 1;
   pointer-events: none;
+  overflow: visible;
 }
 
 .inkmark-overlay-rect {

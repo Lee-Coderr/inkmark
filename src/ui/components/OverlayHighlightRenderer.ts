@@ -15,6 +15,7 @@ import { getSection, lineToOffset } from './DomDecorator';
 export interface OverlayRoot {
   element: HTMLElement;
   path: string;
+  editor?: EditorView | null;
 }
 
 export interface OverlayItem {
@@ -148,15 +149,26 @@ function isTableItem(item: OverlayItem): boolean {
   return false;
 }
 
-function spanFromEditor(table: HTMLElement, source: string): SourceSpan | null {
-  const view = EditorView.findFromDOM(table);
-  if (!view) return null;
+function spanFromEditor(table: HTMLElement, source: string, editor: EditorView | null): SourceSpan | null {
+  if (!editor) return null;
+  const widget = (table.closest('.cm-table-widget') as HTMLElement | null) ?? table;
   try {
-    const pos = view.posAtDOM(table, 0);
+    const pos = editor.posAtDOM(widget, 0);
     return tableBlockAt(source, pos) ?? tableBlockAt(source, Math.min(source.length, pos + 1));
   } catch {
     return null;
   }
+}
+
+function tablePlainText(table: HTMLElement): string {
+  const cells = Array.from(table.querySelectorAll('td, th'));
+  if (cells.length === 0) return table.textContent ?? '';
+  return cells
+    .map((cell) => {
+      const nested = cell.querySelector('.cm-content');
+      return (nested ?? cell).textContent ?? '';
+    })
+    .join('');
 }
 
 function spanFromSection(table: HTMLElement, source: string): SourceSpan | null {
@@ -165,17 +177,17 @@ function spanFromSection(table: HTMLElement, source: string): SourceSpan | null 
   return tableBlockAt(source, lineToOffset(source, section.lineStart));
 }
 
-function knownSpan(table: HTMLElement, source: string): SourceSpan | null {
-  return spanFromEditor(table, source) ?? spanFromSection(table, source);
+function knownSpan(table: HTMLElement, source: string, editor: EditorView | null): SourceSpan | null {
+  return spanFromEditor(table, source, editor) ?? spanFromSection(table, source);
 }
 
 /** 只用源码绝对区间认表。区间明确对不上的表直接排除，不再退回文档里的第一张表。 */
-function tablesForPoint(tables: HTMLElement[], source: string, point: number): HTMLElement[] {
-  const located = tables.map((table) => ({ table, span: knownSpan(table, source) }));
+function tablesForPoint(tables: HTMLElement[], source: string, point: number, editor: EditorView | null): HTMLElement[] {
+  const located = tables.map((table) => ({ table, span: knownSpan(table, source, editor) }));
   const inside = located.filter((item) => item.span && point >= item.span.from && point < item.span.to);
   const block = tableBlockAt(source, point);
   const expected = block ? sourceTableCompact(source, block) : '';
-  const textMatches = (table: HTMLElement): boolean => expected.length > 0 && compactText(table.textContent ?? '') === expected;
+  const textMatches = (table: HTMLElement): boolean => expected.length > 0 && compactText(tablePlainText(table)) === expected;
   if (inside.length === 1) return [inside[0].table];
   if (inside.length > 1) {
     const matched = inside.filter((item) => textMatches(item.table));
@@ -188,6 +200,10 @@ function tablesForPoint(tables: HTMLElement[], source: string, point: number): H
       return textMatches(item.table);
     })
     .map((item) => item.table);
+}
+
+function overlayHost(root: HTMLElement): HTMLElement {
+  return (root.querySelector('.cm-sizer') ?? root.querySelector('.markdown-preview-sizer') ?? root) as HTMLElement;
 }
 
 function rangeOutsideTable(view: EditorView, from: number, to: number): Range | null {
@@ -207,7 +223,9 @@ function rangeOutsideTable(view: EditorView, from: number, to: number): Range | 
 }
 
 export class OverlayHighlightRenderer {
-  private layer: HTMLElement | null = null;
+  private layers = new Map<HTMLElement, HTMLElement>();
+  private activeLayer: HTMLElement | null = null;
+  private origin: DOMRect | null = null;
   private roots: OverlayRoot[] = [];
   private items: OverlayItem[] = [];
   private frame = 0;
@@ -218,12 +236,15 @@ export class OverlayHighlightRenderer {
   private rendering = false;
   private pendingRefresh = false;
   private readonly onWindowResize = () => this.scheduleRefresh();
-  private readonly onDocumentScroll = () => this.scheduleRefresh();
 
   constructor() {
     window.addEventListener('resize', this.onWindowResize);
-    document.addEventListener('scroll', this.onDocumentScroll, true);
-    this.mutationObserver = new MutationObserver(() => {
+    this.mutationObserver = new MutationObserver((records) => {
+      const internal = records.every((record) => {
+        const node = record.target instanceof Element ? record.target : record.target.parentElement;
+        return !!node?.closest('.inkmark-overlay-layer');
+      });
+      if (internal) return;
       if (this.rendering) this.pendingRefresh = true;
       else this.scheduleRefresh();
     });
@@ -233,13 +254,15 @@ export class OverlayHighlightRenderer {
     });
   }
 
-  private ensureLayer(): HTMLElement {
-    if (!this.layer) {
-      this.layer = document.createElement('div');
-      this.layer.className = 'inkmark-overlay-layer';
-      document.body.appendChild(this.layer);
-    }
-    return this.layer;
+  private ensureLayer(host: HTMLElement): HTMLElement {
+    const existing = this.layers.get(host);
+    if (existing?.isConnected) return existing;
+    const layer = document.createElement('div');
+    layer.className = 'inkmark-overlay-layer';
+    if (getComputedStyle(host).position === 'static') host.dataset.inkmarkPosition = 'relative';
+    host.appendChild(layer);
+    this.layers.set(host, layer);
+    return layer;
   }
 
   private scheduleRefresh(): void {
@@ -256,16 +279,28 @@ export class OverlayHighlightRenderer {
     this.rendering = true;
     this.pendingRefresh = false;
     textCacheReset();
-    const layer = this.ensureLayer();
-    layer.empty();
+    const usedHosts = new Set<HTMLElement>();
 
     for (const root of this.roots) {
+      const host = overlayHost(root.element);
+      usedHosts.add(host);
+      const layer = this.ensureLayer(host);
+      layer.replaceChildren();
+      this.activeLayer = layer;
+      this.origin = host.getBoundingClientRect();
+      const editor = root.editor ?? null;
       const tables = Array.from(root.element.querySelectorAll('table')) as HTMLElement[];
       for (const item of this.items) {
         if (item.path && item.path !== root.path) continue;
-        if (isTableItem(item)) this.paintTable(tables, item);
-        else this.paintText(root.element, item);
+        if (isTableItem(item)) this.paintTable(tables, item, editor);
+        else this.paintText(root.element, item, editor);
       }
+    }
+    for (const [host, layer] of this.layers) {
+      if (usedHosts.has(host)) continue;
+      layer.remove();
+      this.layers.delete(host);
+      delete host.dataset.inkmarkPosition;
     }
 
     for (const root of this.roots) {
@@ -304,12 +339,12 @@ export class OverlayHighlightRenderer {
     }
   }
 
-  private paintTable(tables: HTMLElement[], item: OverlayItem): void {
+  private paintTable(tables: HTMLElement[], item: OverlayItem, editor: EditorView | null): void {
     const source = item.sourceText;
     const from = item.sourceOffset;
     const to = item.sourceEnd;
     if (!source || from === undefined || to === undefined) return;
-    const targets = tablesForPoint(tables, source, from);
+    const targets = tablesForPoint(tables, source, from, editor);
     if (targets.length === 0) return;
     const derived = cellsOverlapping(source, from, to);
     const anchors =
@@ -359,9 +394,9 @@ export class OverlayHighlightRenderer {
     if (range) this.addRects(range.getClientRects(), item);
   }
 
-  private paintText(root: HTMLElement, item: OverlayItem): void {
+  private paintText(root: HTMLElement, item: OverlayItem, editor: EditorView | null): void {
     if (item.sourceOffset === undefined || item.sourceEnd === undefined) return;
-    const view = EditorView.findFromDOM(root);
+    const view = editor ?? EditorView.findFromDOM(root);
     if (view) {
       const positioned = rangeOutsideTable(view, item.sourceOffset, item.sourceEnd);
       if (positioned) {
@@ -382,15 +417,16 @@ export class OverlayHighlightRenderer {
     const element = document.createElement('div');
     element.className = `inkmark-overlay-rect inkmark-color-${item.color}`;
     element.dataset.inkmarkId = item.id;
-    element.style.left = `${rect.left}px`;
-    element.style.top = `${rect.top}px`;
+    const origin = this.origin;
+    element.style.left = `${rect.left - (origin?.left ?? 0)}px`;
+    element.style.top = `${rect.top - (origin?.top ?? 0)}px`;
     element.style.width = `${rect.width}px`;
     element.style.height = `${rect.height}px`;
-    this.layer?.appendChild(element);
+    this.activeLayer?.appendChild(element);
   }
 
   hitTest(x: number, y: number): string | null {
-    const elements = Array.from(this.layer?.children ?? []) as HTMLElement[];
+    const elements = Array.from(this.layers.values()).flatMap((layer) => Array.from(layer.children)) as HTMLElement[];
     for (const element of elements) {
       const rect = element.getBoundingClientRect();
       if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
@@ -402,7 +438,6 @@ export class OverlayHighlightRenderer {
 
   destroy(): void {
     window.removeEventListener('resize', this.onWindowResize);
-    document.removeEventListener('scroll', this.onDocumentScroll, true);
     if (this.frame) cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.roots = [];
@@ -411,7 +446,12 @@ export class OverlayHighlightRenderer {
     this.resizeObserver.disconnect();
     this.observedRoots.clear();
     this.observedTables.clear();
-    this.layer?.remove();
-    this.layer = null;
+    for (const [host, layer] of this.layers) {
+      layer.remove();
+      delete host.dataset.inkmarkPosition;
+    }
+    this.layers.clear();
+    this.activeLayer = null;
+    this.origin = null;
   }
 }

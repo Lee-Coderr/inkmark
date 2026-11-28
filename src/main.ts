@@ -272,12 +272,12 @@ export default class InkMarkPlugin extends Plugin implements SettingsHost {
       });
     }
 
-    const roots: { element: HTMLElement; path: string }[] = [];
+    const roots: { element: HTMLElement; path: string; editor: EditorView | null }[] = [];
     for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
       const view = leaf.view as MarkdownView;
       const editor = view.editor as unknown as { cm?: EditorView };
       editor.cm?.dispatch({ effects: inkmarkUpdateEffect.of(Date.now()) });
-      if (view.file) roots.push({ element: view.containerEl, path: view.file.path });
+      if (view.file) roots.push({ element: view.containerEl, path: view.file.path, editor: editor.cm ?? null });
     }
     this.overlay.render(roots, this.overlayItems);
   }
