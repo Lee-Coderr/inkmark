@@ -1,0 +1,306 @@
+.inkmark-color-yellow,
+.cm-inkmark-underline[data-inkmark-color='yellow'],
+mark.inkmark-mark[data-inkmark-color='yellow'] { --inkmark-color: var(--color-yellow); }
+.inkmark-color-red,
+.cm-inkmark-underline[data-inkmark-color='red'],
+mark.inkmark-mark[data-inkmark-color='red'] { --inkmark-color: var(--color-red); }
+.inkmark-color-green,
+.cm-inkmark-underline[data-inkmark-color='green'],
+mark.inkmark-mark[data-inkmark-color='green'] { --inkmark-color: var(--color-green); }
+.inkmark-color-blue,
+.cm-inkmark-underline[data-inkmark-color='blue'],
+mark.inkmark-mark[data-inkmark-color='blue'] { --inkmark-color: var(--color-blue); }
+.inkmark-color-purple,
+.cm-inkmark-underline[data-inkmark-color='purple'],
+mark.inkmark-mark[data-inkmark-color='purple'] { --inkmark-color: var(--color-purple); }
+
+.cm-inkmark-underline,
+mark.inkmark-mark {
+  --inkmark-mark-color: var(--inkmark-color, var(--color-yellow));
+  background-color: color-mix(in oklch, var(--inkmark-mark-color) 28%, transparent);
+  color: var(--text-normal);
+  border-bottom: 2px solid var(--inkmark-mark-color);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.cm-inkmark-underline.cm-active,
+mark.inkmark-mark:hover,
+mark.inkmark-mark:focus-within {
+  background-color: color-mix(in oklch, var(--inkmark-mark-color) 45%, transparent);
+  outline: 1px solid var(--inkmark-mark-color);
+}
+
+body[data-inkmark-style='underline'] .cm-inkmark-underline,
+body[data-inkmark-style='underline'] mark.inkmark-mark {
+  background-color: transparent;
+  border-bottom: 2px solid var(--inkmark-mark-color);
+  border-radius: 0;
+}
+
+.inkmark-overlay-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+}
+
+.inkmark-overlay-rect {
+  position: absolute;
+  pointer-events: none;
+  background-color: color-mix(in oklch, var(--inkmark-color, var(--color-yellow)) 28%, transparent);
+  border-bottom: 2px solid var(--inkmark-color, var(--color-yellow));
+  border-radius: var(--radius-s);
+}
+
+body[data-inkmark-style='underline'] .inkmark-overlay-rect {
+  background-color: transparent;
+  border-radius: 0;
+}
+
+.inkmark-toolbar {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 3px;
+  background-color: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  box-shadow: 0 2px 8px var(--background-modifier-border);
+}
+
+.inkmark-toolbar-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inkmark-toolbar-colors {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 2px;
+}
+
+.inkmark-toolbar-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--inkmark-color, var(--color-yellow));
+  cursor: pointer;
+  display: inline-block;
+}
+
+.inkmark-toolbar-dot.is-active {
+  outline: 2px solid var(--text-normal);
+  outline-offset: 1px;
+}
+
+.inkmark-toolbar-comment {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+}
+
+.inkmark-toolbar-input-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.inkmark-toolbar-input-row[hidden] {
+  display: none;
+}
+
+.inkmark-toolbar-input-row input {
+  width: 140px;
+  font-size: var(--font-ui-smaller);
+}
+
+.inkmark-panel {
+  padding: var(--size-4-2);
+}
+
+.inkmark-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin-bottom: var(--size-4-2);
+}
+
+.inkmark-filters input[type='search'] {
+  flex: 1 1 100%;
+}
+
+.inkmark-filter {
+  flex: 1 1 30%;
+}
+
+.inkmark-filter-button {
+  flex: 0 0 auto;
+}
+
+.inkmark-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.inkmark-card {
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+  cursor: pointer;
+}
+
+.inkmark-card.is-selected {
+  border-color: var(--interactive-accent);
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.inkmark-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.inkmark-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--inkmark-color, var(--color-yellow));
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.inkmark-color-dot:hover {
+  outline: 1px solid var(--inkmark-color, var(--color-yellow));
+}
+
+.inkmark-card-anchor {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.inkmark-delete-button {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.inkmark-delete-button svg {
+  color: var(--text-error);
+}
+
+.inkmark-done-button svg {
+  color: var(--text-success);
+}
+
+.inkmark-card-invalid {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-error);
+}
+
+.inkmark-card-actions {
+  display: flex;
+  gap: var(--size-2-1);
+}
+
+.inkmark-card-quote {
+  margin-top: var(--size-2-2);
+  padding-left: var(--size-4-2);
+  border-left: 2px solid var(--inkmark-color, var(--color-yellow));
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inkmark-card-entries {
+  margin-top: var(--size-2-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+}
+
+.inkmark-entry {
+  display: flex;
+  gap: var(--size-2-2);
+  font-size: var(--font-ui-small);
+}
+
+.inkmark-role {
+  color: var(--text-accent);
+  flex: 0 0 auto;
+}
+
+.inkmark-role-ai {
+  color: var(--text-success);
+}
+
+.inkmark-card-reply {
+  display: flex;
+  gap: var(--size-2-2);
+  margin-top: var(--size-2-2);
+}
+
+.inkmark-modal-root {
+  width: min(560px, 90vw);
+}
+
+.inkmark-modal-header {
+  font-size: var(--font-ui-medium);
+  font-weight: 500;
+  margin-bottom: var(--size-4-2);
+}
+
+.inkmark-modal-body {
+  display: flex;
+  gap: var(--size-4-3);
+}
+
+.inkmark-color-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+}
+
+.inkmark-color-button {
+  width: 32px;
+}
+
+.inkmark-modal-editor {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+}
+
+.inkmark-comment-input {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+}
+
+.inkmark-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-2-2);
+}
+
+.inkmark-token-value {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  word-break: break-all;
+  padding: var(--size-2-2) 0;
+}

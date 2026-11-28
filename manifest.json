@@ -1,0 +1,10 @@
+{
+  "id": "inkmark",
+  "name": "墨评 InkMark",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "为笔记文字添加划线评论；评论独立存储，可选本机接口供 AI 读取与回写状态。",
+  "author": "WorkBuddy",
+  "authorUrl": "",
+  "isDesktopOnly": true
+}
